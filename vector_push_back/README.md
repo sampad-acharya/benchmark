@@ -49,4 +49,4 @@ Compile the benchmark programs:
 ```bash
 g++ -std=c++20 -O2 test_without_reserve.cpp -o test_without_reserve
 g++ -std=c++20 -O2 test_with_reserve.cpp -o test_with_reserve
-
+./run_benchmark.py
