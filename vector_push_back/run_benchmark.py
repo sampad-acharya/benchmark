@@ -6,38 +6,94 @@
 '''
 
 import subprocess
+import statistics
 
-# Executables (make sure you compiled them first!)
-without_reserve_exec = "./test_without_reserve"
-with_reserve_exec = "./test_with_reserve"
+# Executables
+WITHOUT = "./test_without_reserve"
+WITH = "./test_with_reserve"
 
-# Different test sizes
-test_sizes = [1, 100, 100000, 100000000]
-repeat_number = 5
+TEST_SIZES = [100, 100000, 100000000]
+REPEAT = 5
+
+results = []   # store rows for final table
+
+def print_aligned_table(results):
+    headers = ["Vector Size", "Scenario", "Max Runtime", "Min Runtime", "Avg Runtime", "Avg Speedup"]
+    rows = []
+
+    for r in results:
+        rows.append([
+            str(r["size"]),
+            "Without reserve",
+            r["max_without"],
+            r["min_without"],
+            r["avg_without"],
+            "—"
+        ])
+        rows.append([
+            "",
+            "With reserve",
+            r["max_with"],
+            r["min_with"],
+            r["avg_with"],
+            r["improvement"] + "×"
+        ])
+
+    # compute column widths
+    col_widths = [max(len(str(row[i])) for row in ([headers] + rows)) for i in range(len(headers))]
+
+    def fmt_row(row):
+        return "| " + " | ".join(row[i].ljust(col_widths[i]) for i in range(len(row))) + " |"
+
+    print("\n=== Aligned Table Output (Measured in seconds) ===\n")
+    print(fmt_row(headers))
+    print("|-" + "-|-".join("-" * col_widths[i] for i in range(len(headers))) + "-|")
+
+    for row in rows:
+        print(fmt_row(row))
+
 
 def run_test(executable, size):
-    #print(f"\nRunning {executable} with {size} elements...")
     result = subprocess.run([executable, str(size)], capture_output=True, text=True)
-    #print(result.stdout)
-    if result.stdout:
-        return float(result.stdout)
+    return float(result.stdout.strip())
 
-    if result.stderr:
-        print("Errors:", result.stderr)
-    return 0
+
+def fmt(x):
+    """Format numbers nicely for tables."""
+    return f"{x:.9g}"
+
 
 def main():
-    for size in test_sizes:
-        print("For Vector size {}:".format(size))
-        without_reserve_runtime = list()
-        with_reserve_runtime = list()
-        for _ in range(repeat_number):
-            without_reserve_runtime.append(run_test(without_reserve_exec, size))
-            with_reserve_runtime.append(run_test(with_reserve_exec, size))
-        print("Without Reserve:\n Max runtime: {}, Min runtime {}, Average runtime {}".format(max(without_reserve_runtime), min(without_reserve_runtime), sum(without_reserve_runtime)/ repeat_number))
-        print("With Reserve:\n Max runtime: {}, Min runtime {}, Average runtime {}".format(max(with_reserve_runtime), min(with_reserve_runtime), sum(with_reserve_runtime)/ repeat_number))
+    for size in TEST_SIZES:
+        without_times = [run_test(WITHOUT, size) for _ in range(REPEAT)]
+        with_times = [run_test(WITH, size) for _ in range(REPEAT)]
 
+        avg_without = statistics.mean(without_times)
+        avg_with = statistics.mean(with_times)
+        improvement = avg_without / avg_with
+
+        # Print normal verbose output
+        print(f"For Vector size {size}:")
+        print(f"Without Reserve:\n Max runtime: {fmt(max(without_times))}, "
+              f"Min runtime {fmt(min(without_times))}, Average runtime {fmt(avg_without)}")
+        print(f"With Reserve:\n Max runtime: {fmt(max(with_times))}, "
+              f"Min runtime {fmt(min(with_times))}, Average runtime {fmt(avg_with)}")
+        print(f"Average runtime improvement with reserve(): {improvement}x\n")
+
+        # Store for table
+        results.append({
+            "size": size,
+            "max_without": fmt(max(without_times)),
+            "min_without": fmt(min(without_times)),
+            "avg_without": fmt(avg_without),
+            "max_with": fmt(max(with_times)),
+            "min_with": fmt(min(with_times)),
+            "avg_with": fmt(avg_with),
+            "improvement": f"{improvement:.2f}"
+        })
+
+    print_aligned_table(results)
+    print("\n\n")
 
 if __name__ == "__main__":
     main()
-
